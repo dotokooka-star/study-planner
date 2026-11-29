@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>공부 플래너 beta 1.9</title>
+<title>공부 플래너 beta 1.10</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <style>
 :root{--bg:#121212;--panel:#1a1a1a;--chip:#262626;--bd:#2c2c2c;--tx:#ececec;--mu:#8e8e8e;--ac:#ececec;--onac:#121212;--hh:64px}
@@ -96,7 +96,7 @@ dialog label{display:block;font-size:13px;color:var(--mu);margin:10px 0 3px}
 </head>
 <body>
 <div class="top">
-  <i class="ti ti-notebook" style="font-size:22px"></i><b>공부 플래너</b><span class="mu sm">beta 1.9</span>
+  <i class="ti ti-notebook" style="font-size:22px"></i><b>공부 플래너</b><span class="mu sm">beta 1.10</span>
   <span class="sp"></span>
   <button class="ic" id="undo" title="되돌리기 (Ctrl+Z)"><i class="ti ti-arrow-back-up"></i></button>
   <button class="ic" id="redo" title="다시 실행 (Ctrl+Y)"><i class="ti ti-arrow-forward-up"></i></button>
@@ -183,6 +183,7 @@ dialog label{display:block;font-size:13px;color:var(--mu);margin:10px 0 3px}
   <label>과목 (쉼표로 구분)</label><input id="s_subs">
   <label>공부 화면 테마</label><select id="s_theme"></select>
   <label>공부 화면 문구</label><select id="s_quote"></select>
+  <label>내 명대사 (한 줄에 하나, '멋있는 말'에 섞여 나와)</label><textarea id="s_mine" rows="4" maxlength="5000" placeholder="좋아하는 대사를 적어줘"></textarea>
   <label>공부 소리 (공부 중일 때만 재생)</label><select id="s_sound"><option value="1">켜기</option><option value="0">끄기</option></select>
   <label>소리 크기</label><input id="s_vol" type="range" min="0" max="100" step="5" style="padding:0">
   <label>8D 효과 (이어폰용)</label><select id="s_8d"><option value="0">끄기</option><option value="1">켜기</option></select>
@@ -209,7 +210,7 @@ dialog label{display:block;font-size:13px;color:var(--mu);margin:10px 0 3px}
 
 <script type="module">
 import { firebaseConfig } from './firebase-config.js';
-import { initSpace, SCENES, QUOTE_SETS } from './space.js?v=19';
+import { initSpace, SCENES, QUOTE_SETS } from './space.js?v=110';
 import { createMusic } from './music.js?v=17';
 const KEY='studyplanner.state.v1', LOGKEY='studyplanner.log.v1', VKEY='studyplanner.view.v1';
 const $=id=>document.getElementById(id);
@@ -225,7 +226,7 @@ const pad=n=>String(n).padStart(2,'0');
 const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const today=()=>ds(new Date());
-function fresh(){return{v:1,updatedAt:0,tasks:[],exams:[],sessions:[],subjects:['수학','영어','국어'],focus:25,rest:5,quoteMode:'good',spaceTheme:'cosmos',sound:true,soundVol:50,sound8d:false,sound8dSpd:80}}
+function fresh(){return{v:1,updatedAt:0,tasks:[],exams:[],sessions:[],subjects:['수학','영어','국어'],focus:25,rest:5,quoteMode:'good',spaceTheme:'cosmos',sound:true,soundVol:50,sound8d:false,sound8dSpd:80,myQuotes:''}}
 let S=fresh();
 try{const r=localStorage.getItem(KEY);if(r){S={...fresh(),...JSON.parse(r)};log('불러옴 tasks='+S.tasks.length)}}catch(e){log('저장본 깨짐, 기본값으로 시작: '+e.message)}
 let undoS=[],redoS=[];
@@ -607,12 +608,12 @@ $('ai_add').onclick=()=>{
 };
 
 /* ---------- 설정 / 백업 ---------- */
-$('gear').onclick=()=>{$('s_sound').value=S.sound===false?'0':'1';$('s_vol').value=S.soundVol==null?50:S.soundVol;$('s_8d').value=S.sound8d?'1':'0';$('s_8dspd').value=S.sound8dSpd||80;$('s_theme').value=S.spaceTheme||'cosmos';$('s_quote').value=S.quoteMode||'good';$('s_focus').value=S.focus;$('s_rest').value=S.rest;$('s_subs').value=S.subjects.join(', ');updateAcct();$('dset').showModal()};
+$('gear').onclick=()=>{$('s_sound').value=S.sound===false?'0':'1';$('s_vol').value=S.soundVol==null?50:S.soundVol;$('s_8d').value=S.sound8d?'1':'0';$('s_8dspd').value=S.sound8dSpd||80;$('s_theme').value=S.spaceTheme||'cosmos';$('s_quote').value=S.quoteMode||'good';$('s_mine').value=S.myQuotes||'';$('s_focus').value=S.focus;$('s_rest').value=S.rest;$('s_subs').value=S.subjects.join(', ');updateAcct();$('dset').showModal()};
 $('s_cancel').onclick=()=>$('dset').close();
 $('s_ok').onclick=()=>{
   const f=Math.max(1,parseInt($('s_focus').value)||25),r=Math.max(1,parseInt($('s_rest').value)||5);
   const subs=$('s_subs').value.split(',').map(x=>x.trim()).filter(Boolean);
-  commit(()=>{S.focus=f;S.rest=r;S.subjects=subs.length?subs:S.subjects;S.spaceTheme=$('s_theme').value;S.quoteMode=$('s_quote').value;S.sound=$('s_sound').value==='1';S.soundVol=parseInt($('s_vol').value)||0;S.sound8d=$('s_8d').value==='1';S.sound8dSpd=parseInt($('s_8dspd').value)||80});
+  commit(()=>{S.focus=f;S.rest=r;S.subjects=subs.length?subs:S.subjects;S.spaceTheme=$('s_theme').value;S.quoteMode=$('s_quote').value;S.myQuotes=$('s_mine').value.slice(0,5000);S.sound=$('s_sound').value==='1';S.soundVol=parseInt($('s_vol').value)||0;S.sound8d=$('s_8d').value==='1';S.sound8dSpd=parseInt($('s_8dspd').value)||80});
   music.prime();music.apply();
   if(!tm.running){tmin.focus=S.focus;if(tm.mode==='focus')tm.left=(tm.phase==='rest'?S.rest:S.focus)*60}$('dset').close();tickTimer();
 };
@@ -656,7 +657,7 @@ async function initFirebase(){
     });
   }catch(e){setSync('동기화 오류','alert-triangle');log('파이어베이스 시작 실패 '+e.message)}
 }
-render();initFirebase();log('시작 beta 1.9');
+render();initFirebase();log('시작 beta 1.10');
 </script>
 </body>
 </html>
