@@ -136,7 +136,7 @@ export const SCENES={cosmos:{name:'우주',create:cosmosScene},aurora:{name:'오
 export function initSpace(api){
   const {$,getS,tm,tmin,leftNow,swElapsed,curTask,log}=api;
   const root=$('space'),cv=$('sc'),ctx=cv.getContext('2d'),qel=$('sp_q');
-  let isOpen=false,level=0,target=0,raf=0,last=0,W=0,H=0,scene=null;
+  let isOpen=false,level=0,target=0,raf=0,last=0,W=0,H=0,scene=null,newQuote=true,lastMode=null;
 
   /* ----- 문구 덱: 한 바퀴 다 볼 때까지 같은 문구가 안 나옴 ----- */
   let deck={};
@@ -198,14 +198,17 @@ export function initSpace(api){
     if(isOpen){update(label);return}
     const S=getS(),def=SCENES[S.spaceTheme]||SCENES.cosmos;
     scene=def.create();isOpen=true;root.style.display='block';fit();level=0;target=1;last=performance.now();
-    showQuote(false);update(label);raf=requestAnimationFrame(frame);log('공부 화면 열림 '+def.name);
+    // 닫았다가 다시 들어오면 보던 문구를 그대로 둔다. 새로 시작하거나 문구 종류를 바꿨을 때만 새로 뽑는다.
+    if(newQuote||lastMode!==S.quoteMode){showQuote(false);newQuote=false;lastMode=S.quoteMode}
+    update(label);raf=requestAnimationFrame(frame);log('공부 화면 열림 '+def.name);
   }
-  function close(){if(!isOpen)return;isOpen=false;root.style.display='none';cancelAnimationFrame(raf)}
+  function close(){if(!isOpen)return;isOpen=false;root.style.display='none';cancelAnimationFrame(raf);if(api.onClose)api.onClose()}
+  function reset(){newQuote=true}
   function done(){if(!isOpen)return;qel.style.opacity=0;setTimeout(()=>{qel.textContent='수고했어, 오늘도 해냈어';qel.style.opacity=1},350)}
   $('sp_next').onclick=()=>showQuote(true);
   $('sp_close').onclick=close;
   $('sp_pause').onclick=()=>$('tgo').click();
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&isOpen)close()});
   window.addEventListener('resize',()=>{if(isOpen)fit()});
-  return{open,close,update,done,isOpen:()=>isOpen};
+  return{open,close,update,done,reset,isOpen:()=>isOpen};
 }
